@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# voices and logos live in ~/.local/share/readalong, never in the repo
+models/
+*.onnx
+*.onnx.json
+voices-*.bin
+icons/
