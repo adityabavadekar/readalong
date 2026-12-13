@@ -63,6 +63,7 @@ DEFAULTS = {
     "auto_speak_off": [],       # muted agents, e.g. ["codex"]
     "fetch_icons": True,        # download agents' logos on first use
     "mode": "full",             # full | compact | pill
+    "pill_autohide": 8,         # seconds after finishing before the pill hides; 0 = never
     "positions": {},            # {mode: [x, y]}
     "audio_preroll": 0.5,       # seconds of silence while the audio device wakes
     "audio_keepalive": 60,      # seconds to keep the audio device open after a read

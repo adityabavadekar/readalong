@@ -7,6 +7,7 @@ import json
 import os
 import sys
 import threading
+import time
 from collections import deque
 
 from PySide6.QtCore import ClassInfo, QObject, QPoint, QPointF, QRectF, QSize, Qt, QTimer, Slot
@@ -84,6 +85,7 @@ I = {
     "skip": "\ue5dd",
     "pill": "\ue931",
     "folder": "\ue2c7",
+    "replay": "\ue042",
 }
 
 # Read sources: label, badge colour, glyph. <DATA>/icons/<agent>.png|svg overrides the badge.
@@ -185,13 +187,19 @@ class PillText(QWidget):
         self.setMinimumWidth(1)
         self.words: list[str] = []
         self.cur = -1
+        self.note = ""
 
-    def set_words(self, words: list[str], cur: int) -> None:
-        self.words, self.cur = words, cur
+    def set_words(self, words: list[str], cur: int, note: str = "") -> None:
+        self.words, self.cur, self.note = words, cur, note
         self.update()
 
     def paintEvent(self, e):
         if not (0 <= self.cur < len(self.words)):
+            if self.note:  # e.g. "Done"
+                p = QPainter(self)
+                p.setPen(QColor(M3["outline"]))
+                p.drawText(self.rect(), Qt.AlignVCenter | Qt.AlignLeft, self.note)
+                p.end()
             return
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
@@ -293,6 +301,8 @@ class Reader(QWidget):
         self.queue: deque = deque()  # (id, raw text, source)
         self.source: dict = {}
         self._logo_dirty: str | None = None
+        self._finished_at: float | None = None
+        self._hide_after = 0.0
         self.cur_id = 0
         self._next_id = 0
         self.setAttribute(Qt.WA_TranslucentBackground)
@@ -403,11 +413,10 @@ class Reader(QWidget):
         self.pill_text = PillText()
         row.addWidget(self.pill_text, 1)
         row.addSpacing(4)
-        for icon, fn, tip in (
-            (I["skip"], self.skip, "Skip this message (End)"),
-            (I["expand"], lambda: self.set_mode("compact"), "Expand (C)"),
-        ):
-            b = self._btn(icon, fn, tip)
+        # skip becomes close once everything has been read
+        self.pill_skip = self._btn(I["skip"], self._skip_or_close, "Skip this message (End)")
+        self.pill_expand = self._btn(I["expand"], lambda: self.set_mode("compact"), "Expand (C)")
+        for b in (self.pill_skip, self.pill_expand):
             b.setObjectName("pillbtn")
             row.addWidget(b)
         self.pill_play = self._btn(I["pause"], self.pause, "Play / Pause (Space)")
@@ -602,6 +611,12 @@ class Reader(QWidget):
             return
         self.engine.toggle_pause()
 
+    def _skip_or_close(self):
+        self.hide() if self._finished() else self.skip()
+
+    def _finished(self) -> bool:
+        return bool(self.sentences) and not self.engine.playing and not self.queue
+
     def skip(self):
         """Finish this message; the next queued one starts."""
         self.engine.stop()
@@ -654,10 +669,17 @@ class Reader(QWidget):
             self._start(*self.queue.popleft())
         i, n = eng.cur_sentence, len(self.sentences)
         state = "Paused" if eng.paused else ("Reading" if eng.playing else "Done")
-        icon = I["play"] if (eng.paused or not eng.playing) else I["pause"]
+        finished = self._finished()
+        icon = I["replay"] if finished else I["play"] if eng.paused else I["pause"]
         for b in (self.fab, self.pill_play):
             if b.text() != icon:
                 b.setText(icon)
+                b.setToolTip("Replay" if finished else "Play / Pause (Space)")
+        close = I["close"] if finished else I["skip"]
+        if self.pill_skip.text() != close:
+            self.pill_skip.setText(close)
+            self.pill_skip.setToolTip("Close" if finished else "Skip this message (End)")
+        self._autohide(finished)
         engine = eng.name.split(" · ")[0]  # engine only; the voice is in the tooltip
         if self.chip.text() != engine:
             self.chip.setText(engine)
@@ -677,7 +699,7 @@ class Reader(QWidget):
             if self._last != (-1, -1):
                 self.view.setExtraSelections([])
                 self.line.setText("")
-                self.pill_text.set_words([], -1)
+                self.pill_text.set_words([], -1, "Done" if self._finished() else "")
                 self._last = (-1, -1)
             return
         s = self.sentences[i]
@@ -727,6 +749,18 @@ class Reader(QWidget):
             parts.append(word)
             pos = wd.end
         self.line.setText("".join(parts))
+
+    def _autohide(self, finished: bool):
+        """A finished pill hides after `pill_autohide` seconds, unless the mouse is over it."""
+        if not (finished and self.mode == "pill" and self.isVisible()) or self.underMouse():
+            self._finished_at = None
+            return
+        if self._finished_at is None:
+            self._finished_at = time.monotonic()
+            self._hide_after = float(load_config().get("pill_autohide") or 0)
+        if self._hide_after > 0 and time.monotonic() - self._finished_at >= self._hide_after:
+            self._finished_at = None
+            self.hide()
 
     def _render_pill(self, s, w: int):
         txt = self.view.toPlainText()
