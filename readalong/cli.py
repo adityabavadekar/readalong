@@ -188,7 +188,7 @@ def _spawn_daemon():
 def send(msg: dict, autostart: bool = True) -> dict | None:
     """Send one JSON line; return the reply, or None if the daemon is unreachable."""
     data = json.dumps(msg).encode() + b"\n"
-    for attempt in range(150):
+    for attempt in range(300):  # first start in a new home can take a while (font cache)
         try:
             return json.loads(_exchange(data) or b"{}")
         except TimeoutError:

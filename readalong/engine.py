@@ -35,6 +35,12 @@ class PiperBackend:
             path = Path(cfg["piper_voice"]).expanduser()
         else:
             d = find_model_dir("piper")
+            if not d:  # first run after a package install: fetch the default voice (~60 MB)
+                from .setup import download
+
+                print("[readalong] downloading the default Piper voice…", flush=True)
+                download("piper", None)
+                d = find_model_dir("piper")
             path = next(iter(sorted(d.glob("*.onnx"))), None) if d else None
         if not path or not path.exists():
             raise FileNotFoundError("No Piper voice. Run: readalong download piper")

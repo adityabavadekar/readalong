@@ -3,19 +3,43 @@
 Select text anywhere and hear it read aloud, with each word highlighted as it's spoken.
 It also reads your coding agents' replies when they finish: Claude Code, Codex, opencode and Antigravity.
 
-![readalong reading agent replies in its three sizes: full panel, compact card and pill](docs/demo.webp)
+![readalong reading agent replies in its three sizes: full panel, compact card and pill](https://raw.githubusercontent.com/adityabavadekar/readalong/main/docs/demo.webp)
 
 ## Supported
 
-<img src="docs/supported-sources.png" width="560">
+<img src="https://raw.githubusercontent.com/adityabavadekar/readalong/main/docs/supported-sources.png" width="560">
 
 ## Install
 
 ```sh
-./install.sh              # add --kokoro for a more natural voice
-readalong setup hotkeys  # KDE shortcuts
-readalong setup hooks    # read agent replies aloud
+uv tool install readalong            # or: pipx install readalong
+readalong setup hotkeys              # KDE shortcuts
+readalong setup hooks                # read agent replies aloud
 ```
+
+`readalong` lands in `~/.local/bin`, and the first read downloads the default voice. For the more natural Kokoro voice, install `"readalong[kokoro]"` and run `readalong engine kokoro`.
+`readalong status` shows whether everything is set up.
+
+<details>
+<summary><b>From source, update, uninstall</b></summary>
+
+From a clone, `install.sh` reuses your system's Qt if it has one, which makes the install much smaller:
+
+```sh
+git clone https://github.com/adityabavadekar/readalong && cd readalong
+./install.sh                          # --kokoro for Kokoro, --dev for an editable install
+```
+
+Update with `uv tool upgrade readalong` (or `git pull && ./install.sh`), then `readalong quit` to restart the daemon.
+
+Uninstall:
+
+```sh
+readalong setup hooks --remove && readalong setup hotkeys --remove
+uv tool uninstall readalong           # install.sh users: rm ~/.local/bin/readalong
+rm -rf ~/.local/share/readalong ~/.config/readalong ~/.cache/readalong
+```
+</details>
 
 ## Use
 
