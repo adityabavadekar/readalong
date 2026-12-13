@@ -42,7 +42,7 @@ Voices and settings
 
 Setup
   setup hooks [AGENT...] [--remove]   speak Claude Code / Codex / opencode / agy replies
-  setup hotkeys [--remove]            KDE global shortcuts (Meta+Alt+…)
+  setup hotkeys [--remove]            global shortcuts on KDE and Windows; elsewhere, the commands to bind
   setup icons [--remove]              download the agents' official logos (also automatic on first use)
 
 Debug
@@ -96,6 +96,8 @@ def get_clipboard() -> str:
 
 def get_fresh() -> str:
     """Whichever of selection and clipboard is new, else OCR. (Mouse-grabbing TUIs copy but don't select.)"""
+    if WINDOWS:  # no selection or OCR there
+        return get_clipboard()
     import hashlib
 
     h = lambda t: hashlib.sha1(t.encode()).hexdigest()
@@ -111,7 +113,7 @@ def get_fresh() -> str:
         return sel
     if clip.strip() and h(clip) != last.get("clip"):
         return clip
-    notify("Nothing new selected — Drag a box to OCR")
+    notify("Nothing new selected. Drag a box to OCR.")
     return get_ocr()
 
 
@@ -498,9 +500,9 @@ def main():
         cmd, lambda: " ".join(args)
     )()
     if not text.strip():
-        notify("Nothing selected")
+        notify("Nothing copied" if WINDOWS else "Nothing selected")
         return
-    agent = {"read": "selection", "clip": "clipboard", "ocr": "ocr"}.get(cmd, "cli")
+    agent = {"read": "clipboard" if WINDOWS else "selection", "clip": "clipboard", "ocr": "ocr"}.get(cmd, "cli")
     send({"cmd": "read", "text": text, "source": {"agent": agent}, "explicit": True})
 
 

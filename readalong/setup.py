@@ -107,16 +107,10 @@ META, ALT = 0x10000000, 0x08000000
 # fmt: off
 HOTKEYS = {  # action: (Qt key, label, description)
     "read":     (0x41, "A",     "Read selection / new copy / OCR"),
-    "ocr":      (0x4F, "O",     "OCR a screen region"),
     "pause":    (0x20, "Space", "Pause / resume"),
-    "next":     (0x2E, ".",     "Next sentence"),
-    "prev":     (0x2C, ",",     "Previous sentence"),
-    "faster":   (0x3D, "=",     "Faster"),
-    "slower":   (0x2D, "-",     "Slower"),
-    "collapse": (0x43, "C",     "Collapse / expand panel"),
-    "stop":     (0x58, "X",     "Stop and hide"),
-    "skip":     (0x01000011, "End", "Skip this message"),
+    "collapse": (0x43, "C",     "Switch size"),
     "quiet":    (0x4D, "M",     "Quiet mode on / off"),
+    "stop":     (0x58, "X",     "Stop and hide"),
 }
 # fmt: on
 
@@ -143,10 +137,70 @@ def _owner(key: int) -> str:
     return names[0] if names else ""
 
 
+# Windows: Start Menu shortcuts carry the hotkeys, so nothing has to keep running.
+# fmt: off
+WINDOWS_HOTKEYS = {  # action: (key, description)
+    "read":     ("A", "Read the clipboard"),
+    "pause":    ("P", "Pause / resume"),
+    "collapse": ("C", "Switch size"),
+    "quiet":    ("M", "Quiet mode on / off"),
+    "stop":     ("X", "Stop and hide"),
+}
+# fmt: on
+
+
+def _windows_shortcuts_script(remove: bool) -> tuple[Path, str]:
+    """PowerShell that creates or removes the Start Menu shortcuts."""
+    folder = (
+        Path(os.environ.get("APPDATA", HOME / "AppData/Roaming")) / "Microsoft/Windows/Start Menu/Programs/readalong"
+    )
+    if remove:
+        return folder, f"Remove-Item -LiteralPath '{folder}' -Recurse -Force -ErrorAction SilentlyContinue"
+    pyw = Path(sys.executable).with_name("pythonw.exe")  # no console window
+    exe = pyw if pyw.exists() else Path(sys.executable)
+    q = lambda v: str(v).replace("'", "''")  # noqa: E731
+    lines = [
+        f"Remove-Item -LiteralPath '{q(folder)}' -Recurse -Force -ErrorAction SilentlyContinue",
+        f"New-Item -ItemType Directory -Force -Path '{q(folder)}' | Out-Null",
+        "$w = New-Object -ComObject WScript.Shell",
+    ]
+    for action, (key, desc) in WINDOWS_HOTKEYS.items():
+        lines += [
+            f"$s = $w.CreateShortcut('{q(folder / f'readalong {action}.lnk')}')",
+            f"$s.TargetPath = '{q(exe)}'",
+            f"$s.Arguments = '-m readalong {action}'",
+            f"$s.Hotkey = 'CTRL+ALT+{key}'",
+            f"$s.Description = 'readalong: {q(desc)}'",
+            "$s.WindowStyle = 7",
+            "$s.Save()",
+        ]
+    return folder, "\n".join(lines)
+
+
+def _windows_hotkeys(remove: bool) -> None:
+    folder, script = _windows_shortcuts_script(remove)
+    r = subprocess.run(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command", script], capture_output=True, text=True
+    )
+    if r.returncode:
+        print("Could not create the shortcuts:", r.stderr.strip()[:300])
+        return
+    if remove:
+        print("Removed the readalong hotkeys.")
+        return
+    for key, desc in WINDOWS_HOTKEYS.values():
+        print(f"  Ctrl+Alt+{key}   {desc}")
+    print(f"Shortcuts in {folder}.")
+    print("Windows activates new hotkeys after you sign out and back in (or restart Explorer).")
+
+
 def hotkeys(remove: bool) -> None:
-    if WINDOWS or "KDE" not in os.environ.get("XDG_CURRENT_DESKTOP", "").upper():
+    if WINDOWS:
+        _windows_hotkeys(remove)
+        return
+    if "KDE" not in os.environ.get("XDG_CURRENT_DESKTOP", "").upper():
         print(
-            "Global hotkeys are set up automatically on KDE Plasma only.\n"
+            "Global hotkeys are set up automatically on KDE Plasma and Windows.\n"
             "Elsewhere, bind these commands in your desktop's shortcut settings:"
         )
         for action, (_, _label, desc) in HOTKEYS.items():
@@ -157,6 +211,10 @@ def hotkeys(remove: bool) -> None:
     ensure_rule(remove=remove)
     apps = HOME / ".local/share/applications"
     apps.mkdir(parents=True, exist_ok=True)
+    for old in apps.glob("readalong-*.desktop"):  # drop hotkeys no longer installed
+        if remove or old.stem.removeprefix("readalong-") not in HOTKEYS:
+            _accel("unregister", f"string:{old.name}", "string:_launch")
+            old.unlink(missing_ok=True)
     for action, (key, label, desc) in HOTKEYS.items():
         comp = f"readalong-{action}.desktop"
         ident = f"array:string:{comp},_launch,readalong: {desc},{desc}"

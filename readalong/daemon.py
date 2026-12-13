@@ -9,6 +9,7 @@ import sys
 import threading
 import time
 from collections import deque
+from pathlib import Path
 
 from PySide6.QtCore import ClassInfo, QObject, QPoint, QPointF, QRectF, QSize, Qt, QTimer, Slot
 from PySide6.QtDBus import QDBusConnection
@@ -16,6 +17,7 @@ from PySide6.QtGui import (
     QColor,
     QCursor,
     QFont,
+    QFontDatabase,
     QFontMetricsF,
     QGuiApplication,
     QIcon,
@@ -67,7 +69,20 @@ M3 = {
     "on_secondary_c": "#E8DEF8",
     "error": "#F2B8B5",
 }
-ICON_FONT = "Material Symbols Outlined"
+ICON_FONT = "Readalong Symbols"  # see fonts/NOTICE
+_fonts_loaded = False
+
+
+def load_fonts() -> None:
+    """Register the bundled icon font."""
+    global _fonts_loaded
+    if not _fonts_loaded:
+        QFontDatabase.addApplicationFont(str(Path(__file__).parent / "fonts" / "icons.ttf"))
+        if "Inter" not in QFontDatabase.families():
+            QFont.insertSubstitutions("Inter", ["Segoe UI", "Noto Sans", "DejaVu Sans", "Sans Serif"])
+        _fonts_loaded = True
+
+
 # Material Symbols codepoints
 I = {
     "play": "\ue037",
@@ -293,7 +308,9 @@ class Reader(QWidget):
     SIZES = {"full": (780, 420), "compact": (300, 340), "pill": (440, 58)}
 
     def __init__(self, engine: Engine):
-        super().__init__(None, Qt.Window | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
+        load_fonts()
+        flags = Qt.Window | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+        super().__init__(None, flags | Qt.Tool if WINDOWS else flags)  # Tool: no taskbar button
         self.engine = engine
         self.sentences = []
         self._last = (-2, -2)
@@ -668,6 +685,7 @@ class Reader(QWidget):
         if not eng.playing and self.queue:
             self._start(*self.queue.popleft())
         i, n = eng.cur_sentence, len(self.sentences)
+        shown = n if (not eng.playing and n) else max(i, 0) + 1
         state = "Paused" if eng.paused else ("Reading" if eng.playing else "Done")
         finished = self._finished()
         icon = I["replay"] if finished else I["play"] if eng.paused else I["pause"]
@@ -687,10 +705,10 @@ class Reader(QWidget):
         self.speed_lbl.setText(f"{eng.speed:.1f}×")
         if self.mode == "full":
             more = f" · +{len(self.queue)} queued" if self.queue else ""
-            self.status.setText((f"{state} · {max(i, 0) + 1} of {n}" if n else state) + more)
+            self.status.setText((f"{state} · {shown} of {n}" if n else state) + more)
         else:  # the play button already shows reading / paused
             more = f" · +{len(self.queue)}" if self.queue else ""
-            self.status.setText((f"{max(i, 0) + 1}/{n}" if n else state) + more)
+            self.status.setText((f"{shown}/{n}" if n else state) + more)
         done = n if (not eng.playing and n) else (max(i, 0) + (eng.cur_frac if i >= 0 else 0))
         self.progress.setValue(int(1000 * done / n) if n else 0)
         self.pill_progress.setValue(self.progress.value())

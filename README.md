@@ -13,7 +13,7 @@ It also reads your coding agents' replies when they finish: Claude Code, Codex, 
 
 ```sh
 uv tool install readalong            # or: pipx install readalong
-readalong setup hotkeys              # KDE shortcuts
+readalong setup hotkeys              # global shortcuts (KDE, Windows)
 readalong setup hooks                # read agent replies aloud
 ```
 
@@ -43,18 +43,18 @@ rm -rf ~/.local/share/readalong ~/.config/readalong ~/.cache/readalong
 
 ## Use
 
-Select text, then press **Meta+Alt+A**.
+Select text (on Windows: copy it), then press the read hotkey. `readalong setup hotkeys` sets these up:
 
-| Keys | |
-|---|---|
-| Meta+Alt+A | Read the selection (or a new copy, or OCR) |
-| Meta+Alt+O | OCR a screen region |
-| Meta+Alt+Space | Pause |
-| Meta+Alt+, / . | Previous / next sentence |
-| Meta+Alt+End | Skip this message, go to the next queued one |
-| Meta+Alt+M | Quiet mode: nothing opens or speaks by itself (hotkey reads still work) |
-| Meta+Alt+C | Switch size: full, compact, pill |
-| Meta+Alt+X | Stop |
+| KDE | Windows | |
+|---|---|---|
+| Meta+Alt+A | Ctrl+Alt+A | Read the selection, else a new copy, else OCR a region (Windows: the clipboard) |
+| Meta+Alt+Space | Ctrl+Alt+P | Pause / resume |
+| Meta+Alt+C | Ctrl+Alt+C | Switch size: full, compact, pill |
+| Meta+Alt+M | Ctrl+Alt+M | Quiet mode: nothing opens or speaks by itself (hotkey reads still work) |
+| Meta+Alt+X | Ctrl+Alt+X | Stop |
+
+On Windows, new hotkeys start working after you sign out and back in. On other Linux desktops, `setup hotkeys` lists the commands to bind yourself.
+Sentence, speed and skip controls are on the panel: click it, then use ←/→, +/- and End.
 
 Three sizes: the full panel, a compact card and a one-line pill. Drag any of them anywhere; each reopens where you left it.
 
@@ -136,10 +136,10 @@ Logos are downloaded from each vendor's site on first use (`readalong config fet
 <details>
 <summary><b>Platforms</b></summary>
 
-Built for Linux and tested on KDE Plasma (Wayland). Other desktops work too; bind the commands to your own shortcuts.
+Linux and Windows. On KDE Plasma the panel is placed and kept on every desktop automatically; on other Linux desktops, bind the commands to your own shortcuts.
 Optional tools: `wl-clipboard` or `xclip` for reading the selection, and `tesseract` plus Spectacle, `slurp`+`grim` or `maim` for OCR.
 
-Windows: `pip install .` then `readalong download piper`. `read` uses the clipboard there, and there is no OCR. The Windows code paths are untested.
+Windows: install the same way, then `readalong setup hotkeys`. `read` uses the clipboard and there is no OCR; agent hooks and all voices work.
 </details>
 
 ## License

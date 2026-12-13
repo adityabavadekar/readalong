@@ -1,0 +1,3 @@
+icons.ttf is a subset of Material Symbols Outlined by Google
+(https://github.com/google/material-design-icons), licensed under the Apache License 2.0.
+Built by tools/build_icons.py; renamed "Readalong Symbols" to avoid clashing with an installed copy.
